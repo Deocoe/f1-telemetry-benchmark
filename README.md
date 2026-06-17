@@ -1,0 +1,104 @@
+# 🏎️ F1 25 Telemetry Benchmark (C++ vs Java in Cloud)
+
+*🌐 [Leia em Português](README_ptBR.md)*
+
+![C++](https://img.shields.io/badge/C++-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)
+![Java](https://img.shields.io/badge/Java-ED8B00?style=for-the-badge&logo=java&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Python](https://img.shields.io/badge/Python-14354C?style=for-the-badge&logo=python&logoColor=white)
+
+A UDP server and network testing environment built to process **F1 25 (EA Sports)** simulator telemetry under extreme stress conditions.
+
+This project was developed as a latency benchmark for the Cloud Computing course at the Federal University of Itajubá (UNIFEI). The study compares the raw processing of UDP packets (Little Endian) under **network saturation**—using a massive injection of a pre-recorded dataset instead of the game's native 60Hz restriction—between a natively compiled language (**C++**) and a managed virtual machine language (**Java**).
+
+---
+
+## 🎯 Architectural Goal
+
+In critical real-time cloud systems, delay variation (Jitter) and tail latency are unforgivable. The goal of this headless engine is to isolate the network layer and prove the impact of the JVM's **Garbage Collector** compared to manual memory management in C++ when processing thousands of UDP packets per second.
+
+---
+
+## ⚙️ Project Architecture
+
+The ecosystem is divided into three interactive containerized microservices:
+
+1. **Python Injector:** Acts as a network cannon, reading a recorded binary telemetry dataset and saturating the local UDP port at maximum speed.
+2. **C++ Engine:** Developed using `sys/socket.h` and direct memory mapping (`#pragma pack`) for O(1) struct deserialization.
+3. **Java Engine:** Developed using Java's native Sockets API with Zero-Allocation O(1) extraction of raw bytes, avoiding unnecessary Garbage Collector triggers.
+
+For reference and validation of the UDP packet memory mapping (Little Endian), the official EA Sports technical specification (*Data Output from F1® 25*) has been included in this repository. The full document is available in the `docs/` folder.
+
+---
+
+## 🧪 Benchmark Methodology & Best Practices
+> 💡 **Note on Test Integrity:**
+> To ensure maximum accuracy in latency collection and avoid unrealistic fluctuations caused by Thermal Throttling or CPU concurrency, make sure to close heavy background applications during testing.
+>
+> Furthermore, **wait about 10 seconds between running each engine**. This ensures the operating system completely releases the network buffers and prevents the UDP port from being stuck in the `TIME_WAIT` state.
+
+---
+
+## 🚀 How to Replicate the Benchmark
+
+### Prerequisites
+* **Docker** and **Docker Compose** installed.
+
+### Step 0: Dataset Recording (Optional)
+The repository already includes a `telemetry_data.bin` file with real session data for immediate testing. However, if you wish to record your own telemetry straight from the simulator:
+1. Configure F1 25 to send UDP packets to `127.0.0.1:20777`.
+2. Run the recording script through the python-tools container:
+   ```bash
+   docker-compose run --rm python-tools python python/recorder.py
+   ```
+
+### Step 1: Test the C++ Engine
+To guarantee metric integrity and avoid network port conflicts and resource concurrency, the engines must be tested **one at a time**.
+1. In a terminal, start the C++ backend:
+```bash
+docker-compose up --build backend-cpp
+```
+2. In a second terminal, trigger the dataset injection script:
+```bash
+docker-compose run --rm python-tools python python/injector.py
+```
+3. When the injection finishes, the engine will shut down automatically, then clean up the container with:
+```bash
+docker-compose down
+```
+
+### Step 2: Test the Java Engine
+Repeat the exact same cycle from Step 1, but now directing the load to the JVM.
+1. In a terminal, start the Java backend:
+```bash
+docker-compose up --build backend-java
+```
+
+2. In a second terminal, trigger the dataset injection script:
+```bash
+docker-compose run --rm python-tools python python/injector.py
+```
+3. Wait for the automatic backend shutdown and clean up the network with:
+```bash
+docker-compose down
+```
+
+
+### Step 3: Data Analysis
+With both engine tested separately, the ``.csv`` files will be ready in the ``logs/`` folder. To consolidate the data, generate the metrics table in the terminal, and render the comparative chart, run:
+```bash
+docker-compose run --rm python-tools python python/analyzer.py
+```
+The final chart will be saved as ``benchmark_result.png`` at the root of your project.
+
+## 📊 Result & Conclusion
+Both languages are capable of sustaining the 60Hz throughput required by the simulator. However, in a scalable Cloud architecture:
+* C++ presents absolute determinism. The 99th Percentile (P99) latency is linear and close to zero, ensuring CPU predictability and resource savings in provisioned instances.
+* Java presents a "long tail" latency generated by Jitter. The interruption peaks highlight the network pauses caused by the Garbage Collector and the JIT compiler.
+
+## 🔮 Next Step
+This repository serves as a foundational technical feasibility study. The goal of documenting the extreme latency of these two languages was not just an academic exercise, but the non-functional requirements validation stage for future systems.
+
+With the benchmark results proving the superiority, stability and determinism of the C++ system, the next step of this project is to evolve the engine to build a visual application:
+
+- [ ] **Timing Tower (Live Timing):** The goal is to replicate the official F1 broadcast panel. The objective is to display the Delta Time (Interval/Leader), tire compounds, penalties, and status of all cars in a dashboard with millisecond precision.
