@@ -1,0 +1,13 @@
+# Logs
+logs/*.csv
+!logs/.gitkeep
+
+# Python
+__pycache__
+*.pyc
+
+# Java
+*.class
+
+# OS
+.DS_Store
