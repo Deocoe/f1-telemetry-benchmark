@@ -1,0 +1,21 @@
+services:
+  backend-cpp:
+    build:
+      context: ./cpp
+    network_mode: "host" # Para evitar o overhead da virtual bridge do Docker
+    volumes:
+      - ./logs:/app/logs
+
+  backend-java:
+    build:
+      context: ./java
+    network_mode: "host" # Para evitar o overhead da virtual bridge do Docker
+    volumes:
+      - ./logs:/app/logs
+
+  python-tools:
+    build:
+      context: ./python
+    network_mode: "host" # Para evitar o overhead da virtual bridge do Docker
+    volumes:
+      - ./:/app
